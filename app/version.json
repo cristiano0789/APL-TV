@@ -1,8 +1,8 @@
 {
- "version": "1.4.16.3",
+ "version": "1.4.17.1",
  "loader": 1,
  "reinstall": "1.0.1",
- "notes": "Implemented Cinemeta metada fallback in case no TMDB key is setup",
+ "notes": "Replay that plays and goes back days in the guide, TMDB in your language, 1080p for streams with separate sound, titles and remakes told apart, and more.",
  "platforms": {
   "tizen": {
    "reinstall": "1.0.1"

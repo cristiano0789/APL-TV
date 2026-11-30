@@ -11,7 +11,7 @@
     "use strict";
 
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data;
-    TV.VERSION = "1.4.16.3";
+    TV.VERSION = "1.4.17.1";
     TV.DONATE = "https://ko-fi.com/knikt";     // the Ko-fi page for donations (Settings > About, README, .github/FUNDING.yml)
     var BASE = [
         { id: "home", label: T("Home") },
@@ -31,17 +31,10 @@
         var media = TV.library ? TV.library.tabs() : [];
         mediaIds = media.map(function (t) { return t.id + "=" + t.label; }).join(",");
         // Settings > Display > Sports Tab off (#25): no Sports tab, and nothing of Sports ever loads (it loads when shown)
-        var base = BASE.filter(function (t) {
-            if (t.id === "home") return !!TV.pref("homeScreen");
-            if (t.id === "movies") return TV.pref("moviesTab") !== false;
-            if (t.id === "series") return TV.pref("seriesTab") !== false;
-            return t.id !== "sports" || TV.pref("sportsTab") !== false;
-        });
-        if (TV.pref("tvGuide") === false) base = base.filter(function (t) { return t.id !== "guide"; });
-        var after = base.map(function (t) { return t.id; }).indexOf("series");
-        if (after < 0) after = base.map(function (t) { return t.id; }).indexOf("movies");
-        if (after < 0) after = base.map(function (t) { return t.id; }).indexOf("live");
-        after++;
+        var base = BASE.filter(function (t) { return t.id !== "sports" || TV.pref("sportsTab") !== false; });
+        // little memory (core.js TV.SMALL): the TV guide off takes its tab away too
+        if (TV.SMALL && TV.pref("tvGuide") === false) base = base.filter(function (t) { return t.id !== "guide"; });
+        var after = base.map(function (t) { return t.id; }).indexOf("series") + 1;
         TABS = base.slice(0, after).concat(media, base.slice(after));
         if (!startTabs().some(function (t) { return t.id === TV.pref("startTab"); })) TV.setPref("startTab", "live");
         var nav = TV.$("tabs");
@@ -184,6 +177,19 @@
         webosSeen = txt;
         try { return typeof p === "object" && p ? p : (JSON.parse(txt) || {}); } catch (e) { return {}; }
     }
+    /* A subscription ending within a week (or ended): said once a day at the start (#49), for each playlist that gives
+       its end date (Xtream, Stalker) */
+    function warnExpiry() {
+        var now = Date.now(), said = TV.load("expSaid", {}) || {}, today = new Date().toDateString(), changed = false;
+        D.sources().forEach(function (s) {
+            var exp = s.account && s.account.exp;
+            if (s.off || !exp || exp - now > 7 * 86400000 || now - exp > 30 * 86400000 || said[s.id] === today) return;
+            said[s.id] = today; changed = true;
+            TV.log("subscription of " + s.name + " ends " + new Date(exp).toISOString().slice(0, 10));
+            TV.toast("“" + s.name + "” · " + T("Subscription ends {d}", { d: new Date(exp).toLocaleDateString(TV.locale) }), true);
+        });
+        if (changed) TV.save("expSaid", said);
+    }
     function readRequest(params) {
         try {
             var m = {};
@@ -322,6 +328,7 @@
             if (TV.voice) TV.voice.start();
             TV.heap("catalog loaded");
             setTimeout(function () { TV.epg.loadAll(); }, 1500);
+            setTimeout(warnExpiry, 20000);
         }, function (e) {
             TV.log("start failed: " + e.message);
             global.TV_BOOT_OK = true;

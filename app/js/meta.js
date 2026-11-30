@@ -267,7 +267,7 @@
         var kind = item.kind === "series" ? "tv" : "movie";
         return TV.idb.get("meta:" + key).then(function (saved) {
             if (saved && saved.none && Date.now() - saved.at < NONE_AGE) return saved;
-            if (saved && !saved.none && Date.now() - saved.at < MAX_AGE && (!useTmdb || !tmdbId || saved.tmdbId === tmdbId)) return saved;
+            if (saved && !saved.none && Date.now() - saved.at < MAX_AGE && (!useTmdb || !tmdbId || saved.tmdbId === tmdbId) && (saved.none || saved.lang === TV.lang)) return saved;
             var t = S.title(item.name || item.title);
             if (!useTmdb) return cinemetaLookup(kind, t.title || item.title, t.year || item.year, homeFeatured).then(function (m) {
                 if (!m) { var noCinemeta = { none: true, at: Date.now() }; TV.idb.set("meta:" + key, noCinemeta); return noCinemeta; }
@@ -277,7 +277,7 @@
             var id = tmdbId ? Promise.resolve({ id: tmdbId }) : search(kind, t.title || item.title, t.year || item.year);
             return id.then(function (r) {
                 if (!r) { var none = { none: true, at: Date.now() }; TV.idb.set("meta:" + key, none); return none; }
-                return details(kind, r.id).then(function (m) { TV.idb.set("meta:" + key, m); return m; });
+                return details(kind, r.id).then(function (m) { if (m) m.lang = TV.lang; TV.idb.set("meta:" + key, m); return m; });
             });
         }).then(function (m) {
             if (m && m.none) {
