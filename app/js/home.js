@@ -1,7 +1,7 @@
 /* ============================================================
    home.js: Home, Apple TV / Netflix style.
    A large featured title at the top (backdrop, logo, IMDb rating, plot,
-   Play / More Info; a new one every 10 s), then rows: Continue Watching,
+   Play / More Info; a new one every 5 s), then rows: Continue Watching,
    Favorite Channels (what's on now), My List, Trending (this week),
    New Movies and Series (out this year or last year), Top Rated.
    The backdrop follows the title you are on.
@@ -72,6 +72,10 @@
             if (url && visible && zone === -1 && featured[heroIndex] === item) TV.bg(url);
         });
     }
+    function featuredMeta(item, cb) {
+        if (cb) { TV.meta.want(item, cb, { homeFeatured: true }); return; }
+        return TV.meta.lookup(item, null, { homeFeatured: true });
+    }
     function dropFeatured(item) {
         var i = featured.indexOf(item);
         if (i < 0) return;
@@ -87,7 +91,24 @@
     }
     function drawHero(item) {
         heroEl.innerHTML = "";
+        heroEl.classList.remove("hero--poster");
         if (!item) return;
+        var poster = null;
+        function removePoster() {
+            if (poster && poster.parentNode) poster.parentNode.removeChild(poster);
+            poster = null;
+            heroEl.classList.remove("hero--poster");
+        }
+        function showPoster(url) {
+            if (!url || poster) return;
+            var image = el("img", "hero__poster");
+            poster = image;
+            image.alt = "";
+            image.onerror = function () { if (poster === image) removePoster(); };
+            image.src = TV.sized(url, "w500");
+            heroEl.appendChild(image);
+            heroEl.classList.add("hero--poster");
+        }
         var kicker = el("div", "hero__kicker", esc(kickerOf(item)));
         var title = el("div", "hero__title", esc(item.title || item.name));
         var meta = el("div", "hero__meta", item.year ? "<span>" + item.year + "</span>" : "");
@@ -103,10 +124,13 @@
         heroEl.appendChild(dots);
         heroNav = new TV.Nav({ onSelect: function (i) { if (i === 0 && item.kind === "movie") TV.detail.play(item); else TV.detail.open(item); } });
         heroNav.setTiles([play, more], heroNav && zone === -1 ? 0 : 0);
-        if (zone !== -1) heroNav.blur();
-        heroBg(item, item.backdrop);
-        TV.meta.lookup(item).then(function (m) {
+        if (zone !== -1 || (TV.shell && TV.shell.focusOn() !== "view")) heroNav.blur();
+        if (item.backdrop) heroBg(item, item.backdrop);
+        else { TV.bg(""); showPoster(item.poster); }
+        var metaSeq = 0;
+        featuredMeta(item, function (m) {
             if (!m || featured[heroIndex] !== item) return;
+            var seq = ++metaSeq;
             if (m.logo) { var im = el("img", "hero__logo"); im.src = m.logo; im.onload = function () { if (title.parentNode) title.parentNode.replaceChild(im, title); }; }
             var bits = [];
             if (m.imdb) bits.push(TV.meta.imdbBadge(m.imdb));
@@ -117,20 +141,22 @@
             meta.innerHTML = bits.join("<span class='dot'></span>");
             TV.meta.certs(item.kind === "series" ? "tv" : "movie", m.tmdbId).then(function (c) {
                 var age = TV.meta.certBadge(c);
-                if (age && featured[heroIndex] === item) meta.innerHTML = [age].concat(bits).join("<span class='dot'></span>");
+                if (age && seq === metaSeq && featured[heroIndex] === item) meta.innerHTML = [age].concat(bits).join("<span class='dot'></span>");
             });
-            if (m.overview) desc.textContent = m.overview;
-            if (m.backdrop) heroBg(item, m.backdrop);
+            if (m.overview && (!item.plot || m.provider !== "cinemeta")) desc.textContent = m.overview;
+            if (item.backdrop) return;
+            if (m.backdrop) { removePoster(); heroBg(item, m.backdrop); }
+            else showPoster(m.poster);
         });
     }
     function rotate() {
         clearInterval(heroTimer);
         heroTimer = setInterval(function () {
-            if (!visible || zone !== -1 || !featured.length || TV.topNav() !== TV.shell.screen || TV.shell.focusOn() !== "view") return;
+            if (!visible || zone !== -1 || !featured.length || TV.topNav() !== TV.shell.screen) return;
             heroIndex = (heroIndex + 1) % featured.length;
             drawHero(featured[heroIndex]);
-            heroNav.refocus();
-        }, 10000);
+            if (TV.shell.focusOn() === "view") heroNav.refocus();
+        }, 5000);
     }
 
     /* ---------- rows ---------- */
@@ -166,10 +192,28 @@
         if (!visible || !it) return;
         if (it.kind === "movie" || it.kind === "series") {
             if (it.backdrop) TV.bg(it.backdrop);
-            TV.meta.lookup(it).then(function (m) { if (m && m.backdrop && visible && strips[zone] && strips[zone].current() === it) TV.bg(m.backdrop); });
+            TV.meta.lookup(it).then(function (m) { if (m && m.backdrop && !it.backdrop && visible && strips[zone] && strips[zone].current() === it) TV.bg(m.backdrop); });
         }
     }, 800);
     function focusItem(it, kind) { if (kind === "channel") return; bgSoon(it.item || it); }
+    function restoreBackground() {
+        if (zone === -1 && featured[heroIndex]) {
+            var hero = featured[heroIndex];
+            TV.bg("");
+            if (hero.backdrop) { heroBg(hero, hero.backdrop); return; }
+            featuredMeta(hero).then(function (m) {
+                if (m && m.backdrop && visible && zone === -1 && featured[heroIndex] === hero) heroBg(hero, m.backdrop);
+            });
+            return;
+        }
+        var strip = strips[zone], selected = strip && strip.current(), item = selected && (selected.item || selected);
+        if (!item || (item.kind !== "movie" && item.kind !== "series")) { TV.bg(""); return; }
+        if (item.backdrop) { TV.bg(item.backdrop); return; }
+        TV.bg("");
+        TV.meta.lookup(item).then(function (m) {
+            if (m && m.backdrop && visible && strips[zone] === strip && strip.current() === selected) TV.bg(m.backdrop);
+        });
+    }
 
     function buildRows() {
         rowsEl.innerHTML = "";
@@ -270,7 +314,7 @@
         strips.forEach(function (s, i) { s.setActive(active && i === zone); });
         if (heroNav) { if (active && zone === -1) heroNav.refocus(); else heroNav.blur(); }
         scrollTo();
-        if (active && zone === -1 && featured[heroIndex]) { var fi = featured[heroIndex]; TV.meta.lookup(fi).then(function (m) { if (m && m.backdrop) heroBg(fi, m.backdrop); }); }
+        if (active && zone === -1 && featured[heroIndex]) { var fi = featured[heroIndex]; featuredMeta(fi).then(function (m) { if (m && m.backdrop && !fi.backdrop) heroBg(fi, m.backdrop); }); }
     }
 
     function activate(it, kind) {
@@ -288,8 +332,8 @@
         show: function () {
             if (!root) build();
             visible = true;
-            if (dirty || !strips.length) render(); else { strips.forEach(function (s) { s.cards.forEach(function (c) { if (c._update) c._update(); }); }); paint(); }
-            if (featured[heroIndex] && featured[heroIndex].backdrop) { TV.bg(""); heroBg(featured[heroIndex], featured[heroIndex].backdrop); } else TV.bg("");
+            if (dirty || !strips.length) render(); else { strips.forEach(function (s) { s.cards.forEach(function (c) { if (c._update) c._update(); }); }); paint(); rotate(); }
+            restoreBackground();
             // what you watched on your Jellyfin or Emby server from another device: the rows are drawn again when it comes
             if (TV.media && TV.media.fresh) TV.media.fresh();
         },

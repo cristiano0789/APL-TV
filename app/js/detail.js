@@ -26,11 +26,15 @@
         root.appendChild(inner);
     }
 
-    function setBg(url) {
+    function setBg(url, my) {
         url = TV.sized(url, "w1280");
         if (!url) return;
         var im = new Image();
-        im.onload = function () { bgEl.style.backgroundImage = TV.cssUrl(url); var c = bgEl.querySelector("canvas"); if (c) bgEl.removeChild(c); };
+        im.onload = function () {
+            if (my !== undefined && my !== token) return;
+            bgEl.style.backgroundImage = TV.cssUrl(url);
+            var c = bgEl.querySelector("canvas"); if (c) bgEl.removeChild(c);
+        };
         im.src = url;
     }
     /* No backdrop (#49: a portal's series without TMDB, the page was all black): its poster behind, drawn small and
@@ -62,7 +66,7 @@
         isOpen = true;
         root.classList.add("is-open");
         bgEl.style.backgroundImage = "";
-        setBg(it.backdrop || "");
+        setBg(it.backdrop || "", my);
         var oldC = bgEl.querySelector("canvas"); if (oldC) bgEl.removeChild(oldC);
         if (!it.backdrop && it.poster) posterBg(it.poster, my);
         draw();
@@ -70,13 +74,13 @@
         var t0 = Date.now();
         // Stremio: a movie's streams join its Versions (a title of the playlist is found in Stremio by its IMDb id, from TMDB)
         stremioFor(it, null, my);
-        // TMDB at once: usually already known from the covers, so the page is complete in its first frame
+        // Metadata at once: usually already known from the covers, so the page is complete in its first frame
         TV.meta.lookup(it, it._ref && it._ref.id).then(function (m) {
             if (my !== token || !m || meta) return;
             meta = m;
             stremioFor(it, m, my);
             if (it.kind === "series") tmdbTv = m.tmdbId;
-            if (m.backdrop) setBg(m.backdrop);
+            if (m.backdrop && !it.backdrop) setBg(m.backdrop, my);
             drawSoon();
             loadExtras(my);
             if (TV.DEV) TV.log("detail complete in " + (Date.now() - t0) + " ms");
@@ -89,7 +93,7 @@
                 tmdbId = parseInt(info.info.tmdb_id, 10) || 0;
                 it._plot = info.info.plot || info.info.description || "";
                 it._dur = parseInt(info.info.duration_secs, 10) || 0;
-                if (!it.backdrop && info.info.backdrop_path && info.info.backdrop_path[0]) { it.backdrop = info.info.backdrop_path[0]; setBg(it.backdrop); }
+                if (!it.backdrop && !(meta && meta.backdrop) && info.info.backdrop_path && info.info.backdrop_path[0]) setBg(info.info.backdrop_path[0], my);
             }
             if (it.kind === "series" && info) {
                 seasons = info.seasons || {};
@@ -115,7 +119,7 @@
             var changed = m !== meta;
             meta = m;
             if (it.kind === "series") tmdbTv = m.tmdbId;
-            if (changed && m.backdrop) setBg(m.backdrop);
+            if (changed && m.backdrop && !it.backdrop) setBg(m.backdrop, my);
             if (changed) { drawSoon(); extraLists = {}; loadExtras(my); }
             stremioFor(it, m, my);
             if (it.kind === "series") enrichSeason();
@@ -220,7 +224,8 @@
         if (it.kind === "movie" && D.watched(it)) bits.push("<span class='detail__seen'>" + TV.icon("check", 24) + esc(T("Watched")) + "</span>");
         mainEl.appendChild(el("div", "detail__meta", bits.join("<span class='dot'></span>")));
         if (m.tagline) mainEl.appendChild(el("div", "detail__tagline", esc(m.tagline)));
-        mainEl.appendChild(el("div", "detail__desc", esc(m.overview || it._plot || it.plot || (meta === null ? "" : T("No description available.")))));
+        var plot = m.provider === "cinemeta" ? (it._plot || it.plot || m.overview) : (m.overview || it._plot || it.plot);
+        mainEl.appendChild(el("div", "detail__desc", esc(plot || (meta === null ? "" : T("No description available.")))));
 
         var r = D.resumeOf(it.id), start = it.kind === "series" ? startEp() : null;
         if (it.kind === "movie" && r && r.dur && r.pos > 60 && !r.done) {
@@ -354,7 +359,12 @@
     }
     function enrichSeason() {
         var k = seasonKeys[seasonIndex];
-        if (!tmdbTv || !k) return;
+        if (!k) return;
+        if (meta && meta.provider === "cinemeta") {
+            if (TV.meta.applyEpisodes(seasons, meta.episodes)) drawSoon();
+            return;
+        }
+        if (!tmdbTv) return;
         var my = token;
         TV.meta.season(tmdbTv, k).then(function (s) {
             if (!s || my !== token) return;

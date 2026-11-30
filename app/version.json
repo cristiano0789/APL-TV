@@ -1,8 +1,8 @@
 {
- "version": "1.4.16.2",
+ "version": "1.4.16.3",
  "loader": 1,
  "reinstall": "1.0.1",
- "notes": "Enhancements and bug fixes",
+ "notes": "Implemented Cinemeta metada fallback in case no TMDB key is setup",
  "platforms": {
   "tizen": {
    "reinstall": "1.0.1"

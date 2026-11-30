@@ -462,7 +462,7 @@
             if (item.kind === "movie" && TV.data.watched(item)) art.appendChild(el("div", "card__seen", TV.icon("check", 22)));
             else if (r && r.dur && item.kind === "movie") { var b = el("div", "card__bar"); b.innerHTML = "<i style='width:" + Math.round(100 * r.pos / r.dur) + "%'></i>"; art.appendChild(b); }
             c._art = function () {
-                // The provider's cover first; if it is missing or broken, TMDB's
+                // The provider's cover first; if it is missing or broken, metadata artwork.
                 var found = null, failed = !item.poster, swapped = false;
                 function fromTmdb() { if (failed && found && found.poster && !swapped) { swapped = true; artLoader(art, found.poster)(); } }
                 if (item.poster) artLoader(art, item.poster, null, function () { failed = true; fromTmdb(); })();

@@ -852,12 +852,16 @@ window.TV_LANG_ES = {
     "From APL Launcher Setup": "Desde APL Launcher Setup",
     "Plots, pictures, ratings, genres and More Like This come from TMDB. Get a free key at themoviedb.org › Settings › API, then type it here.":
         "Sinopsis, imágenes, valoraciones, géneros y Títulos similares vienen de TMDB. Consigue una clave gratuita en themoviedb.org › Ajustes › API y escríbela aquí.",
+    "TMDB adds localized plots, cast, age ratings and discovery. Without a key, Cinemeta provides basic title details and artwork; TMDB-only features need a key. Get one free at themoviedb.org › Settings › API.":
+        "TMDB añade sinopsis en tu idioma, reparto, clasificación por edades y descubrimiento. Sin clave, Cinemeta ofrece información básica e imágenes; las funciones exclusivas de TMDB requieren una clave. Consigue una gratis en themoviedb.org › Ajustes › API.",
     "TMDB did not accept this key.": "TMDB no ha aceptado esta clave.",
     "TMDB key saved": "Clave de TMDB guardada",
     "Created by Knikt (Gero Corp.)": "Creado por Knikt (Gero Corp.)",
     "Credits": "Créditos",
     "Film and series data and pictures: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.":
         "Datos e imágenes de películas y series: TMDB. Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica.",
+    "TMDB supplies expanded title data when a key is set; Cinemeta supplies basic title details and artwork without a TMDB key.":
+        "Con una clave, TMDB ofrece información ampliada; sin ella, Cinemeta proporciona datos básicos e imágenes.",
     "IMDb ratings: Stremio's Cinemeta. Subtitles: OpenSubtitles. TV guides: your provider, epg.pw and iptv-epg.org.":
         "Valoraciones de IMDb: Cinemeta de Stremio. Subtítulos: OpenSubtitles. Guías de TV: tu proveedor, epg.pw e iptv-epg.org.",
     "Voice": "Control por voz",

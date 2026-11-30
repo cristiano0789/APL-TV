@@ -963,7 +963,7 @@
         restoreThemes();
         groupCache = {};
         fire("hidden");
-        if (!on.length || !merged || !TV.meta || !TV.meta.enabled()) return Promise.resolve();
+        if (!on.length || !merged || !TV.meta || !TV.meta.hasKey()) return Promise.resolve();
         var t0 = Date.now();
         return Promise.all(on.map(function (t) {
             return Promise.all([TV.meta.themeTitles(t, "movie"), TV.meta.themeTitles(t, "tv")]).then(function (l) {
@@ -1344,7 +1344,7 @@
     var topLists = {}, topLoading = {};
     function topRatedItems(kind) {
         if (topLists[kind]) return topLists[kind];
-        if (!topLoading[kind] && TV.meta && TV.meta.enabled()) {
+        if (!topLoading[kind] && TV.meta && TV.meta.hasKey()) {
             topLoading[kind] = true;
             TV.meta.topRated(kind === "movies" ? "movie" : "tv").then(function (list) {
                 var m = kind === "movies" ? 3000 : 1000, C = 7.0;
@@ -1372,7 +1372,7 @@
     var trendLists = {}, trendLoading = {};
     function trendingItems(kind) {
         if (trendLists[kind]) return trendLists[kind];
-        if (!trendLoading[kind] && TV.meta && TV.meta.enabled()) {
+        if (!trendLoading[kind] && TV.meta && TV.meta.hasKey()) {
             trendLoading[kind] = true;
             TV.meta.trending(kind === "movies" ? "movie" : "tv").then(function (list) {
                 listSrc["trend|" + kind] = { kind: kind, list: list };

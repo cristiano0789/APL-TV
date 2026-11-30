@@ -73,7 +73,7 @@
     var lastRemote = null;
     function remote(my) {
         lastRemote = null;
-        if (!TV.stremio || !TV.stremio.account() || !TV.meta.enabled()) return;
+        if (!TV.stremio || !TV.stremio.account() || !TV.meta.hasKey()) return;
         var q = query;
         TV.meta.searchTitles(q).then(function (list) {
             if (my !== asked) return;

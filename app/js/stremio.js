@@ -204,7 +204,7 @@
     function imdbOf(type, tmdbId) {
         var k = hk(type, tmdbId);
         if (imdbs[k]) return Promise.resolve(imdbs[k]);
-        if (!TV.meta || !TV.meta.enabled()) return Promise.resolve("");
+        if (!TV.meta || !TV.meta.hasKey()) return Promise.resolve("");
         return TV.meta.imdbIdOf(type, tmdbId).then(function (id) {
             if (id) { imdbs[k] = id; keepSoon(); }
             return id;
