@@ -74,8 +74,8 @@
         var t0 = Date.now();
         // Stremio: a movie's streams join its Versions (a title of the playlist is found in Stremio by its IMDb id, from TMDB)
         stremioFor(it, null, my);
-        // Metadata at once: usually already known from the covers, so the page is complete in its first frame
-        TV.meta.lookup(it, it._ref && it._ref.id).then(function (m) {
+        // TMDB at once: usually already known from the covers, so the page is complete in its first frame
+        TV.meta.lookup(it, (it._ref && it._ref.id) || it.tmdb).then(function (m) {
             if (my !== token || !m || meta) return;
             meta = m;
             stremioFor(it, m, my);
