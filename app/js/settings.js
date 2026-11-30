@@ -114,8 +114,8 @@
                 var was = TV.pref("lightMode");
                 choose(T("Light Mode"), "lightMode", LIGHT, function () { if (TV.pref("lightMode") !== was) setTimeout(function () { global.location.reload(); }, 300); });
             } });
-        rows.push(toggleRow(T("Sports Tab"), "sportsTab", T("The Sports tab in the top bar. Off: it goes away, and Sports loads nothing at all."), function () { TV.shell.retab(); }));
         rows.push(toggleRow(T("Guide Tab"), "guideTab", T("The TV Guide tab in the top bar. Off: it goes away; Live TV and the player still show what's on."), function () { TV.shell.retab(); }));
+        rows.push(toggleRow(T("Sports Tab"), "sportsTab", T("The Sports tab in the top bar. Off: it goes away, and Sports loads nothing at all."), function () { TV.shell.retab(); }));
         rows.push(toggleRow(T("Movies Tab"), "moviesTab", T("The Movies tab in the top bar. Off: it is hidden and cannot be selected as the start screen."), function () { TV.shell.retab(); }));
         rows.push(toggleRow(T("Series Tab"), "seriesTab", T("The Series tab in the top bar. Off: it is hidden and cannot be selected as the start screen."), function () { TV.shell.retab(); }));
         rows.push({ label: T("Adult Content"), value: TV.pref("showAdult") ? T("Shown") : T("Hidden"), desc: T("Categories and channels for adults are hidden everywhere."),
