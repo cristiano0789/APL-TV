@@ -2,10 +2,10 @@
    updater.js: APL TV's automatic updates, from GitHub (the same system as
    APL Launcher).
 
-   On the screen, 30 s after start-up and then every 6 hours: reads
-   app/version.json in APL TV's GitHub repository. If the version is
-   newer, downloads the code, the styles and the page (a few hundred KB),
-   keeps them on the screen (boot.js runs them from then on), then
+   On the screen, 30 s after start-up and then every 6 hours: reads the latest
+   published GitHub Release's app/version.json (from its tag, not a branch).
+   If the version is newer, downloads the code, the styles and the page (a few
+   hundred KB), keeps them on the screen (boot.js runs them from then on), then
    restarts APL TV as soon as nothing is playing or open (otherwise at
    the next start). Your playlists and settings are not touched.
 
@@ -23,7 +23,15 @@
     if (!U) return;
 
     var busy = false;
-    function raw() { return global.TV_UPDATE_RAW || U.RAW; }      // a test build may point elsewhere (dev.local.js)
+    function source() {
+        // A test build may point at another folder of files (dev.local.js)
+        if (global.TV_UPDATE_RAW) return Promise.resolve(global.TV_UPDATE_RAW);
+        return getText("https://api.github.com/repos/" + U.REPO + "/releases/latest").then(function (txt) {
+            var tag = JSON.parse(txt).tag_name;
+            if (!tag || !/^v?\d+(\.\d+)*$/.test(tag)) throw new Error("bad release tag");
+            return "https://raw.githubusercontent.com/" + U.REPO + "/refs/tags/" + encodeURIComponent(tag) + "/app/";
+        });
+    }
 
     function getText(url) {
         return global.fetch(url + (url.indexOf("?") > -1 ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" })
@@ -43,7 +51,11 @@
         if (TV.PREVIEW) { if (manual) TV.toast(T("Updates happen on the screen.")); return Promise.resolve(); }
         busy = true;
         if (manual) TV.toast(T("Checking for an update…"));
-        return getText(raw() + "version.json").then(function (txt) {
+        var base = null;
+        return source().then(function (url) {
+            base = url;
+            return getText(base + "version.json");
+        }).then(function (txt) {
             var v = JSON.parse(txt);
             if (!v || !v.version || U.cmp(v.version, U.running) <= 0) {
                 if (manual) TV.toast(T("APL TV is up to date (version {v})", { v: U.running }));
@@ -75,7 +87,7 @@
             }
             var paths = (v.scripts || []).concat(v.styles || []).filter(function (p) { return !/\.local\./.test(p) && /^(js|css)\/[\w.-]+\.(js|css)$/.test(p); });
             var files = {};
-            return Promise.all(paths.map(function (p) { return getText(raw() + p).then(function (t) { files[p] = t; }); })).then(function () {
+            return Promise.all(paths.map(function (p) { return getText(base + p).then(function (t) { files[p] = t; }); })).then(function () {
                 save({ version: v.version, loader: loader, scripts: v.scripts, styles: v.styles, body: v.body || null, files: files, at: Date.now() });
                 TV.log("update " + v.version + " downloaded");
                 TV.toast(v.notes ? T("APL TV {v} is ready: {notes}", { v: v.version, notes: v.notes }) : T("APL TV {v} is ready", { v: v.version }));

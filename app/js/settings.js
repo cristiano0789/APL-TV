@@ -952,6 +952,7 @@
     function refreshAll() {
         var list = D.sources();
         if (!list.length) return;
+        if (TV.meta && TV.meta.clearCache) TV.meta.clearCache();
         var i = 0;
         (function next() {
             if (i >= list.length) { TV.epg.loadAll(true); redraw(); return; }

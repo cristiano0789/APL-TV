@@ -1,8 +1,8 @@
 {
- "version": "1.4.17.1",
+ "version": "1.4.17.2",
  "loader": 1,
  "reinstall": "1.0.1",
- "notes": "Replay that plays and goes back days in the guide, TMDB in your language, 1080p for streams with separate sound, titles and remakes told apart, and more.",
+ "notes": "Fix auto-updater to fetch latest version based on latest release, Support Tizen 5.0, Clear cache on refresh all",
  "platforms": {
   "tizen": {
    "reinstall": "1.0.1"
