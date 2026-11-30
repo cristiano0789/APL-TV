@@ -31,9 +31,19 @@
         var media = TV.library ? TV.library.tabs() : [];
         mediaIds = media.map(function (t) { return t.id + "=" + t.label; }).join(",");
         // Settings > Display > Sports Tab off (#25): no Sports tab, and nothing of Sports ever loads (it loads when shown)
-        var base = BASE.filter(function (t) { return t.id !== "sports" || TV.pref("sportsTab") !== false; });
-        // little memory (core.js TV.SMALL): the TV guide off takes its tab away too
-        if (TV.SMALL && TV.pref("tvGuide") === false) base = base.filter(function (t) { return t.id !== "guide"; });
+        var base = BASE.filter(function (t) {
+            if (t.id === "home") return !!TV.pref("homeScreen");
+            if (t.id === "movies") return TV.pref("moviesTab") !== false;
+            if (t.id === "series") return TV.pref("seriesTab") !== false;
+            return t.id !== "sports" || TV.pref("sportsTab") !== false;
+        });
+        // Settings > Display > Guide Tab off (#48)
+        if (TV.pref("guideTab") === false) base = base.filter(function (t) { return t.id !== "guide"; });
+        var after = base.map(function (t) { return t.id; }).indexOf("series");
+        if (after < 0) after = base.map(function (t) { return t.id; }).indexOf("movies");
+        if (after < 0) after = base.map(function (t) { return t.id; }).indexOf("live");
+        after++;
+
         var after = base.map(function (t) { return t.id; }).indexOf("series") + 1;
         TABS = base.slice(0, after).concat(media, base.slice(after));
         if (!startTabs().some(function (t) { return t.id === TV.pref("startTab"); })) TV.setPref("startTab", "live");
