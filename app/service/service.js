@@ -34,7 +34,7 @@ function absUrl(u, base) {
     try { return new URL(u, base).toString(); } catch (e) { return urlmod.resolve(base, u); }
 }
 
-var PORT = 8765, VERSION = "1.4.17.3";
+var PORT = 8765, VERSION = "1.4.17.4";
 var IDLE_MS = 15 * 60 * 1000, SESSION_MS = 20 * 60 * 1000;
 var UA = "APL TV/" + VERSION + " (" + (global.APLTV_PLATFORM || "Tizen") + ")";
 

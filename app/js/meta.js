@@ -17,6 +17,10 @@
     var API = "https://api.themoviedb.org/3", IMG = "https://image.tmdb.org/t/p/";
     var CINEMETA = "https://v3-cinemeta.strem.io/meta/", CINEMETA_CATALOG = "https://v3-cinemeta.strem.io/catalog/";
     var MAX_AGE = 30 * 86400 * 1000, NONE_AGE = 6 * 3600 * 1000;
+    /* The provider's own info (js/stalker.js pmeta → providerMeta) is cached per title too, but only a day:
+       it answers at once on later launches while pmeta is gone, and Cinemeta is asked again after that, so a
+       real match (IMDb rating, episode stills) still upgrades it. */
+    var PROVIDER_AGE = 24 * 3600 * 1000;
     var memo = {}, negativeMemo = {}, inflight = {};
 
     function tmdb(path, params) {
@@ -217,12 +221,83 @@
             return ranked[0].entry.meta;
         });
     }
-    function cinemetaLookup(kind, title, year, homeFeatured) {
+    /* What the provider itself said about the title (a Stalker portal's lists carry the plot, genres, cast,
+       director, backdrop, trailer, rating and TMDB id: js/stalker.js keeps it on the item as pmeta). Used when
+       Cinemeta has nothing, so the page is not empty. Cinemeta stays first: its IMDb id also feeds Stremio's
+       versions and its episode names and stills. */
+    function providerMeta(item) {
+        var p = item && item.pmeta;
+        if (!p) return null;
+        var cut = function (s, n) { return String(s || "").split(",").map(function (w) { return w.trim(); }).filter(Boolean).slice(0, n || 20); };
+        return {
+            provider: "provider", kind: item.kind === "series" ? "tv" : "movie",
+            title: item.title || item.name || "", original: item.title && item.title !== item.name ? item.name : "",
+            overview: p.d || "", year: item.year || 0, runtime: p.t || 0,
+            genres: String(p.g || "").split(/[,;|]/).map(function (w) { return w.trim(); }).filter(Boolean).slice(0, 3),
+            poster: item.poster || "", backdrop: p.b || item.backdrop || "", logo: "",
+            imdb: 0, imdbId: item.imdb || "", tmdbId: p.tm || item.tmdb || 0,   // the provider's rating is not IMDb's: never the IMDb badge
+            cast: cut(p.a), director: p.dir ? [String(p.dir).trim()] : [], directors: [],
+            seasons: 0, episodes: [], tagline: "", tmdb: 0, collection: null,
+            genreIds: [], lang: TV.lang, kw: [], companies: [], cert: p.age || "", trailer: p.tr || "", at: Date.now()
+        };
+    }
+    /* Cinemeta's pick tied (two films with the same name and year: "Begin Again" 2013 is two IMDb entries).
+       The provider's own facts then decide: its cast, director and plot against each tied title's Cinemeta
+       details. Only a clear winner is taken; another tie, or nothing matching, stays "no match". */
+    function cinemetaProviderPick(kind, results, title, year, item) {
+        var p = item && item.pmeta;
+        if (!p || !(p.a || p.dir || p.d)) return Promise.resolve(null);
+        year = parseInt(year, 10) || 0;
+        var ranked = [];
+        (results || []).forEach(function (r) {
+            var m = r && r.name ? r : (r && r.meta);
+            if (!r || !/^tt\d+$/.test(String(r.id || "")) || !m) return;
+            var names = [m.name, m.originalName, m.original_name].filter(Boolean);
+            var y = releaseYear(m), ts = 0;
+            names.forEach(function (n) { ts = Math.max(ts, titleMatchScore(n, title, year, y)); });
+            if (!ts) return;
+            if (year && y && Math.abs(year - y) > 1) return;
+            ranked.push({ r: r, score: ts * 100 + (year && y ? (year === y ? 2 : 1) : 0) });
+        });
+        ranked.sort(function (a, b) { return b.score - a.score; });
+        var top = ranked.length ? ranked[0].score : 0;
+        var tied = ranked.filter(function (x) { return x.score === top; }).slice(0, 5);
+        if (tied.length < 2) return Promise.resolve(null);
+        var actors = String(p.a || "").split(",").map(function (w) { return S.fold(w.trim()); }).filter(Boolean);
+        var dir = S.fold(p.dir || ""), pd = S.fold(p.d || "").split(" ").filter(function (w) { return w.length >= 5; });
+        function nameOf(c) { return S.fold(typeof c === "string" ? c : (c && c.name) || ""); }
+        function scoreOf(m) {
+            var s = 0, cast = (m.cast || []).map(nameOf);
+            actors.forEach(function (a) { if (cast.indexOf(a) >= 0) s += 3; });
+            if (dir && (m.director || []).some(function (d) { return nameOf(d) === dir; })) s += 4;
+            var ov = S.fold(m.overview || "").split(" ");
+            pd.forEach(function (w) { if (ov.indexOf(w) >= 0) s++; });
+            if (year && m.year === year) s += 2;
+            return s;
+        }
+        var found = [], failures = [];
+        function readNext(i) {
+            if (i >= tied.length) return Promise.resolve();
+            return cinemetaDetails(kind, tied[i].r).then(function (m) {
+                found.push({ meta: m, score: scoreOf(m) });
+                return readNext(i + 1);
+            }, function (e) { failures.push(e); return readNext(i + 1); });
+        }
+        return readNext(0).then(function () {
+            if (failures.length === tied.length) throw failures[0];
+            var best = null, bs = 0, tops = 0;
+            found.forEach(function (f) { if (f.score > bs) { bs = f.score; best = f.meta; tops = 1; } else if (f.score === bs) tops++; });
+            return best && tops === 1 && bs > 0 ? best : null;
+        });
+    }
+    function cinemetaLookup(kind, title, year, homeFeatured, item) {
         if (!title) return Promise.resolve(null);
         return cinemetaSearch(kind, title).then(function (results) {
             var candidate = cinemetaPick(results, title, year);
             if (candidate) return cinemetaDetails(kind, candidate);
-            return cinemetaAliasLookup(kind, results, title, year, homeFeatured);
+            return cinemetaProviderPick(kind, results, title, year, item).then(function (m) {
+                return m || cinemetaAliasLookup(kind, results, title, year, homeFeatured);
+            });
         });
     }
 
@@ -267,17 +342,35 @@
         var kind = item.kind === "series" ? "tv" : "movie";
         return TV.idb.get("meta:" + key).then(function (saved) {
             if (saved && saved.none && Date.now() - saved.at < NONE_AGE) return saved;
-            if (saved && !saved.none && Date.now() - saved.at < MAX_AGE && (!useTmdb || !tmdbId || saved.tmdbId === tmdbId) && (saved.none || saved.lang === TV.lang)) return saved;
+            if (saved && !saved.none && Date.now() - saved.at < (saved.provider === "provider" ? PROVIDER_AGE : MAX_AGE) && (!useTmdb || !tmdbId || !saved.tmdbId || saved.tmdbId === tmdbId) && saved.lang === TV.lang) return saved;
             var t = S.title(item.name || item.title);
-            if (!useTmdb) return cinemetaLookup(kind, t.title || item.title, t.year || item.year, homeFeatured).then(function (m) {
+            /* provider -> Cinemeta -> TMDB (when a key is set): the provider's own data is the floor, each
+               source that answers replaces it, one that fails leaves it. Whatever is left is cached. */
+            var pm = providerMeta(item);
+            function settle(m) {
+                // pmeta is gone once the catalog comes from storage: a stale provider entry then stands in,
+                // so the page is not emptied while the sources are asked again (its daily check above).
+                m = m || pm || (saved && saved.provider === "provider" ? saved : null);
                 if (!m) { var noCinemeta = { none: true, at: Date.now() }; TV.idb.set("meta:" + key, noCinemeta); return noCinemeta; }
-                TV.idb.set("meta:" + key, m);
+                m.lang = TV.lang;
+                if (m.provider !== "provider" || m === pm) TV.idb.set("meta:" + key, m);
                 return m;
-            });
-            var id = tmdbId ? Promise.resolve({ id: tmdbId }) : search(kind, t.title || item.title, t.year || item.year);
-            return id.then(function (r) {
-                if (!r) { var none = { none: true, at: Date.now() }; TV.idb.set("meta:" + key, none); return none; }
-                return details(kind, r.id).then(function (m) { if (m) m.lang = TV.lang; TV.idb.set("meta:" + key, m); return m; });
+            }
+            /* The provider's own IMDb id (js/stalker.js) answers Cinemeta directly: no title search that can
+               pick a remake or miss. A bad id or a failed request falls back to the search as before. */
+            var byImdb = item.imdb && /^tt\d+$/.test(String(item.imdb))
+                ? cinemetaDetails(kind, { id: item.imdb, poster: item.poster, background: item.backdrop }).catch(function () { return null; })
+                : null;
+            var cine = byImdb
+                ? byImdb.then(function (d) { return d || cinemetaLookup(kind, t.title || item.title, t.year || item.year, homeFeatured, item); })
+                : cinemetaLookup(kind, t.title || item.title, t.year || item.year, homeFeatured, item);
+            return cine.catch(function () { return null; }).then(function (cm) {
+                if (!useTmdb) return settle(cm);
+                var id = tmdbId ? Promise.resolve({ id: tmdbId }) : search(kind, t.title || item.title, t.year || item.year);
+                return id.then(function (r) {
+                    if (!r) return settle(cm);
+                    return details(kind, r.id).then(function (tm) { return settle(tm || cm); });
+                }).catch(function () { return settle(cm); });
             });
         }).then(function (m) {
             if (m && m.none) {
@@ -299,7 +392,7 @@
 
     function lookupKey(item, options) {
         var useTmdb = !!KEY, provider = useTmdb ? "tmdb" : "cinemeta",
-            homeFeatured = !KEY && options.homeFeatured === true;
+            homeFeatured = options.homeFeatured === true;
         return { key: cacheKey(item, provider, homeFeatured), homeFeatured: homeFeatured };
     }
 
@@ -308,7 +401,7 @@
         if (!item || (item.kind !== "movie" && item.kind !== "series")) return Promise.resolve(null);
         options = options || {};
         var lk = lookupKey(item, options), key = lk.key, fly = key + (KEY && tmdbId ? "#" + tmdbId : "");
-        if (memo[key] && (!KEY || !tmdbId || memo[key].tmdbId === tmdbId)) return Promise.resolve(memo[key]);
+        if (memo[key] && (!KEY || !tmdbId || !memo[key].tmdbId || memo[key].tmdbId === tmdbId)) return Promise.resolve(memo[key]);
         if (negativeMemo[key]) {
             if (Date.now() - negativeMemo[key] < NONE_AGE) return Promise.resolve(null);
             delete negativeMemo[key];
@@ -368,7 +461,7 @@
             if (late) late.then(function (m2) { if (m2) { try { cb(m2); } catch (e) {} } });
         }
         if (memo[key]) { done(memo[key]); return; }
-        lookup(item, item._ref && item._ref.id, options).then(done);
+        lookup(item, (item._ref && item._ref.id) || item.tmdb, options).then(done);
     }
     function pump() {
         while (running < 4 && queue.length) {

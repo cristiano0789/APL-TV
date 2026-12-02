@@ -1,8 +1,8 @@
 {
- "version": "1.4.17.3",
+ "version": "1.4.17.4",
  "loader": 1,
  "reinstall": "1.0.1",
- "notes": "Fix helper service on older Samsung TVs (Tizen 5): Stalker portals and Xtream work again",
+ "notes": "Improve Stalker portal metadata support and UI rating badges",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17.3"

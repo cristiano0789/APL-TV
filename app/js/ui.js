@@ -453,6 +453,7 @@
             var c = el("div", "card card--poster"), art = el("div", "card__art");
             art.appendChild(el("div", "card__fallback", esc(item.title || item.name)));
             var rate = el("div", "card__rate");
+            if (item.rating) rate.innerHTML = TV.meta.imdbBadge(item.rating);
             art.appendChild(rate);
             c.appendChild(art);
             c.appendChild(el("div", "card__cap", esc(item.title || item.name)));

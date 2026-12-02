@@ -150,7 +150,7 @@
                     // the provider's year first, then one in the name (#60); its TMDB id kept, to tell a remake of the same name (#61)
                     id: src.id + "|m" + m.stream_id, src: src.id, sid: m.stream_id, kind: "movie", name: m.name, title: t.title !== m.name ? t.title : undefined, year: yearOf(m.year || m.releaseDate || m.release_date) || t.year,
                     tmdb: tm > 0 ? tm : undefined,
-                    poster: m.stream_icon || "", cat: src.id + ":" + m.category_id, rating: parseFloat(m.rating) || 0, added: parseInt(m.added, 10) || 0, ext: m.container_extension || "mp4"
+                    poster: m.stream_icon || "", backdrop: (m.backdrop_path && m.backdrop_path[0]) || undefined, cat: src.id + ":" + m.category_id, rating: parseFloat(m.rating) || 0, added: parseInt(m.added, 10) || 0, ext: m.container_extension || "mp4"
                 });
             });
             progress(T("Loading series…"));
@@ -160,9 +160,10 @@
             out.series.cats = catList(r[0], src.id, "series");
             (r[1] || []).forEach(function (s) {
                 if (!s || S.isSeparator(s.name)) return;
-                var t = S.title(s.name), y = t.year || parseInt(String(s.releaseDate || s.release_date || "").slice(0, 4), 10) || 0;
+                var t = S.title(s.name), y = t.year || parseInt(String(s.releaseDate || s.release_date || "").slice(0, 4), 10) || 0, stm = parseInt(s.tmdb_id || s.tmdb, 10);
                 out.series.items.push({
                     id: src.id + "|s" + s.series_id, src: src.id, seriesId: s.series_id, kind: "series", name: s.name, title: t.title !== s.name ? t.title : undefined, year: y,
+                    tmdb: stm > 0 ? stm : undefined,
                     poster: s.cover || "", cat: src.id + ":" + s.category_id, rating: parseFloat(s.rating) || 0,
                     added: parseInt(s.last_modified, 10) || 0,
                     backdrop: (s.backdrop_path && s.backdrop_path[0]) || undefined
@@ -460,8 +461,9 @@
     var FIELDS = {
         live: ["id", "sid", "url", "num", "name", "raw", "q", "key", "logo", "cat", "epg", "arch", "cx", "cs"],
         // srvDone (watched on your Jellyfin or Emby server) last: the other sources' rows end before it, no bigger
-        movies: ["id", "sid", "url", "name", "title", "year", "poster", "cat", "rating", "added", "ext", "srvDone", "tmdb"],
-        series: ["id", "seriesId", "name", "title", "year", "poster", "cat", "rating", "added", "backdrop", "eps"]
+        movies: ["id", "sid", "url", "name", "title", "year", "poster", "cat", "rating", "added", "ext", "srvDone", "tmdb", "imdb", "backdrop"],
+        // new fields go last: rows saved by an earlier version unpack right (eps was at the end)
+        series: ["id", "seriesId", "name", "title", "year", "poster", "cat", "rating", "added", "backdrop", "eps", "tmdb", "imdb"]
     };
     var PICS = { logo: 1, poster: 1, backdrop: 1 };
     function pack(part, kind, srcId) {

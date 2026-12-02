@@ -114,7 +114,7 @@
         }
         var kicker = el("div", "hero__kicker", esc(kickerOf(item)));
         var title = el("div", "hero__title", esc(item.title || item.name));
-        var meta = el("div", "hero__meta", item.year ? "<span>" + item.year + "</span>" : "");
+        var meta = el("div", "hero__meta", [item.year ? "<span>" + item.year + "</span>" : "", item.rating ? TV.meta.imdbBadge(item.rating) : ""].filter(Boolean).join("<span class='dot'></span>"));
         var desc = el("div", "hero__desc", esc(item.plot || ""));
         var btns = el("div", "hero__btns");
         var r = D.resumeOf(item.id);
@@ -139,6 +139,7 @@
             if (m.logo) { var im = el("img", "hero__logo"); im.src = m.logo; im.onload = function () { if (title.parentNode) title.parentNode.replaceChild(im, title); }; }
             var bits = [];
             if (m.imdb) bits.push(TV.meta.imdbBadge(m.imdb));
+            else if (item.rating) bits.push(TV.meta.imdbBadge(item.rating));
             if (m.year || item.year) bits.push("<span>" + (m.year || item.year) + "</span>");
             if (m.genres.length) bits.push("<span>" + esc(m.genres.slice(0, 2).join(", ")) + "</span>");
             if (m.runtime && item.kind === "movie") bits.push("<span>" + esc(TV.runtime(m.runtime)) + "</span>");

@@ -214,7 +214,7 @@
         var age = TV.meta.certBadge(certInfo);
         if (age) bits.push(age);
         if (m.imdb) bits.push(TV.meta.imdbBadge(m.imdb));
-        else if (it.rating) bits.push("<span>★ " + TV.meta.fmt(it.rating) + "</span>");
+        else if (it.rating) bits.push(TV.meta.imdbBadge(it.rating));
         if (m.year || it.year) bits.push("<span>" + (m.year || it.year) + "</span>");
         if (m.genres && m.genres.length) bits.push("<span>" + esc(m.genres.join(", ")) + "</span>");
         if (it.kind === "movie" && (m.runtime || it._dur)) bits.push("<span>" + esc(TV.runtime(m.runtime || Math.round(it._dur / 60))) + "</span>");

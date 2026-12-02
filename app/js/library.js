@@ -70,7 +70,7 @@
             heroEl.appendChild(title);
             var bits = [];
             if (item.year) bits.push("<span>" + item.year + "</span>");
-            if (item.rating) bits.push("<span>★ " + (Math.round(item.rating * 10) / 10) + "</span>");
+            if (item.rating) bits.push(TV.meta.imdbBadge(item.rating));
             if (item.dur) bits.push("<span>" + esc(TV.runtime(Math.round(item.dur / 60))) + "</span>");
             var meta = el("div", "hero__meta", bits.join("<span class='dot'></span>"));
             heroEl.appendChild(meta);

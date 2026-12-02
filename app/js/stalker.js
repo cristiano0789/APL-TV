@@ -190,6 +190,22 @@
         var root = normPortal(src.portal).replace(/\/(c|portal\.php|server\/load\.php)$/i, "").replace(/\/stalker_portal.*$/i, "");
         return root + (u.charAt(0) === "/" ? "" : "/") + u;
     }
+    /* What the portal says about the title itself: its lists give the plot, genres, cast, director, backdrop,
+       trailer, rating and TMDB id with no extra request. Kept on the item (in memory only: too much text to save
+       for a whole catalog) so the detail page has it when Cinemeta has nothing (js/meta.js). tmdb_id goes to
+       item.tmdb: a TMDB key then opens the title directly, without a search that can land on a remake. */
+    function pmeta(src, x) {
+        if (!x) return undefined;
+        var m = {
+            d: x.description || "", t: parseInt(x.time, 10) || 0, g: x.genres_str || "",
+            b: img(src, x.backdrop_path), dir: x.director || "", a: x.actors || "",
+            tr: x.youtube_trailer || "", age: x.age || "", tm: parseInt(x.tmdb_id, 10) || 0
+        };
+        return (m.d || m.g || m.b || m.dir || m.a || m.tr || m.age || m.tm) ? m : undefined;
+    }
+    function tmdbOf(x) { var n = parseInt(x && x.tmdb_id, 10); return n > 0 ? n : undefined; }
+    /* A portal's own IMDb id ("tt0133093"): Cinemeta answers it directly, no title search that can miss (js/meta.js) */
+    function imdbOf(x) { var s = String(x && (x.imdb_id || x.imdbid || x.imdb) || "").trim(); return /^tt\d+$/.test(s) ? s : ""; }
     /* A portal gives its lists 14 titles or so per page: a big one is hundreds of requests, JOBS at a time
        over every category (no category waiting for another's last pages; the screen's browser lets 6 go to
        the helper at once). A page that fails is asked once more by call(): a page lost was 14 titles missing
@@ -249,7 +265,8 @@
             var name = s.name || s.o_name || "", t = S.title(name), list = Array.isArray(s.series) ? s.series : [], sn = seasonOf(name);
             out.series.items.push({
                 id: src.id + "|v" + s.id, src: src.id, seriesId: s.id, kind: "series", name: name, title: t.title !== name ? t.title : undefined,
-                year: t.year || parseInt(s.year, 10) || 0, poster: img(src, s.screenshot_uri || s.cover_big), cat: cid, rating: parseFloat(s.rating_imdb || s.rating_kinopoisk) || 0,
+                year: t.year || parseInt(s.year, 10) || 0, poster: img(src, s.screenshot_uri || s.cover_big), backdrop: img(src, s.backdrop_path) || undefined, cat: cid, rating: parseFloat(s.rating_imdb || s.rating_kinopoisk) || 0,
+                tmdb: tmdbOf(s), imdb: imdbOf(s) || undefined, pmeta: pmeta(src, s),
                 added: Date.parse(String(s.added || "").replace(" ", "T")) / 1000 || 0,
                 eps: list.length ? list.map(function (n) { var e = parseInt(n, 10) || 0; return { id: s.id + "_" + sn + "_" + e, season: sn, episode: e, url: addr(src, "vod", s.cmd, e) }; }) : undefined
             });
@@ -262,7 +279,8 @@
                 var name = m.name || m.o_name || "", t = S.title(name);
                 out.movies.items.push({
                     id: src.id + "|m" + m.id, src: src.id, sid: m.id, url: addr(src, "vod", m.cmd) + "::m" + encodeURIComponent(m.id), kind: "movie", name: name, title: t.title !== name ? t.title : undefined,
-                    year: t.year || parseInt(m.year, 10) || 0, poster: img(src, m.screenshot_uri || m.cover_big), cat: ct.id, rating: parseFloat(m.rating_imdb || m.rating_kinopoisk) || 0,
+                    year: t.year || parseInt(m.year, 10) || 0, poster: img(src, m.screenshot_uri || m.cover_big), backdrop: img(src, m.backdrop_path) || undefined, cat: ct.id, rating: parseFloat(m.rating_imdb || m.rating_kinopoisk) || 0,
+                    tmdb: tmdbOf(m), imdb: imdbOf(m) || undefined, pmeta: pmeta(src, m),
                     added: Date.parse(String(m.added || "").replace(" ", "T")) / 1000 || 0, ext: "mp4"
                 });
             });
@@ -274,7 +292,8 @@
                 var name = s.name || s.o_name || "", t = S.title(name);
                 out.series.items.push({
                     id: src.id + "|s" + s.id, src: src.id, seriesId: s.id, kind: "series", name: name, title: t.title !== name ? t.title : undefined,
-                    year: t.year || parseInt(s.year, 10) || 0, poster: img(src, s.screenshot_uri || s.cover_big), cat: ct.id, rating: parseFloat(s.rating_imdb) || 0,
+                    year: t.year || parseInt(s.year, 10) || 0, poster: img(src, s.screenshot_uri || s.cover_big), backdrop: img(src, s.backdrop_path) || undefined, cat: ct.id, rating: parseFloat(s.rating_imdb) || 0,
+                    tmdb: tmdbOf(s), imdb: imdbOf(s) || undefined, pmeta: pmeta(src, s),
                     added: Date.parse(String(s.added || "").replace(" ", "T")) / 1000 || 0
                 });
             });
