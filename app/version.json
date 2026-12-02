@@ -1,11 +1,11 @@
 {
- "version": "1.4.17.2",
+ "version": "1.4.17.3",
  "loader": 1,
  "reinstall": "1.0.1",
- "notes": "Fix auto-updater to fetch latest version based on latest release, Support Tizen 5.0, Clear cache on refresh all",
+ "notes": "Fix helper service on older Samsung TVs (Tizen 5): Stalker portals and Xtream work again",
  "platforms": {
   "tizen": {
-   "reinstall": "1.0.1"
+   "reinstall": "1.4.17.3"
   },
   "webos": {
    "reinstall": "1.0.3"

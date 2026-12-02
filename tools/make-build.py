@@ -34,7 +34,7 @@ REINSTALL = "1.0.1"  # minimum installed version: raise it when config.xml or se
 #   notes      what this version changes on that TV, if it differs from --notes.
 # Samsung screens with APL TV 1.0.3 or older only read the top-level "reinstall" (= Samsung's).
 PLATFORMS = {
-    "tizen":   {"reinstall": REINSTALL},
+    "tizen":   {"reinstall": "1.4.17.3"},
     "webos":   {"reinstall": "1.0.3"},
     "android": {"reinstall": "1.0.3"},
 }

@@ -21,8 +21,20 @@ var https = require("https");
 var zlib = require("zlib");
 var os = require("os");
 var crypto = require("crypto");
+var urlmod = require("url");
 
-var PORT = 8765, VERSION = "1.4.17.2";
+/* Old Node (older Tizen): http.get(urlString, options, cb) needs Node 10.9+ and the global URL needs Node 10+.
+   reqOpts() builds one options object for http(s).get(options, cb); absUrl() resolves a redirect. */
+function reqOpts(target, extra) {
+    var o = urlmod.parse(target);
+    Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
+    return o;
+}
+function absUrl(u, base) {
+    try { return new URL(u, base).toString(); } catch (e) { return urlmod.resolve(base, u); }
+}
+
+var PORT = 8765, VERSION = "1.4.17.3";
 var IDLE_MS = 15 * 60 * 1000, SESSION_MS = 20 * 60 * 1000;
 var UA = "APL TV/" + VERSION + " (" + (global.APLTV_PLATFORM || "Tizen") + ")";
 
@@ -115,12 +127,12 @@ function get(target, timeoutMs, cb, hops, insecure, extra) {
     try {
         var hd = { "User-Agent": UA, "Accept-Encoding": "gzip", "Accept": "*/*" };
         if (extra) Object.keys(extra).forEach(function (k) { hd[k] = extra[k]; });         // a Stalker portal's own headers
-        rq = lib.get(target, { headers: hd, rejectUnauthorized: !insecure }, function (res) {
+        rq = lib.get(reqOpts(target, { headers: hd, rejectUnauthorized: !insecure }), function (res) {
             if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 6) {
                 res.resume();
                 clearTimeout(timer); finished = true;
                 var next = res.headers.location;
-                if (!/^https?:/i.test(next)) next = new URL(next, target).toString();
+                if (!/^https?:/i.test(next)) next = absUrl(next, target);
                 get(next, timeoutMs, cb, hops + 1, insecure, extra);
                 return;
             }
@@ -165,8 +177,8 @@ function pxRewrite(text, base, h) {
         var t = line.trim();
         if (!t) return line;
         try {
-            if (t.charAt(0) === "#") return line.replace(/URI="([^"]+)"/g, function (m, u) { return 'URI="' + pxPath(new URL(u, base).toString(), h) + '"'; });
-            return pxPath(new URL(t, base).toString(), h);
+            if (t.charAt(0) === "#") return line.replace(/URI="([^"]+)"/g, function (m, u) { return 'URI="' + pxPath(absUrl(u, base), h) + '"'; });
+            return pxPath(absUrl(t, base), h);
         } catch (e) { return line; }
     }).join("\n");
 }
@@ -180,10 +192,10 @@ function pxGet(target, hd, cb, hops) {
     try {
         var h = { "User-Agent": UA, "Accept": "*/*" };
         Object.keys(hd || {}).forEach(function (k) { h[k] = hd[k]; });
-        rq = lib.get(target, { headers: h, rejectUnauthorized: false }, function (res) {
+        rq = lib.get(reqOpts(target, { headers: h, rejectUnauthorized: false }), function (res) {
             if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 6) {
                 res.resume(); done = true; clearTimeout(timer);
-                pxGet(new URL(res.headers.location, target).toString(), hd, cb, hops + 1);
+                pxGet(absUrl(res.headers.location, target), hd, cb, hops + 1);
                 return;
             }
             finish(null, res, target);
@@ -232,7 +244,7 @@ function pxServe(req, res, q) {
    itself, nothing passes through here): /hls/best/<name>.m3u8?u=<master>. Local requests only. */
 function hlsBest(text, base) {
     var lines = String(text).split(/\r?\n/), head = [], media = [], best = null, bestBw = -1;
-    var abs = function (u) { try { return new URL(u, base).toString(); } catch (e) { return u; } };
+    var abs = function (u) { try { return absUrl(u, base); } catch (e) { return u; } };
     for (var i = 0; i < lines.length; i++) {
         var t = lines[i].trim();
         if (!t) continue;
@@ -289,12 +301,12 @@ function tsOpen(r, target, hops, insecure) {
     var lib = /^https:/i.test(target) ? https : http;
     var rq;
     try {
-        rq = lib.get(target, { headers: { "User-Agent": UA, "Accept": "*/*", "Connection": "keep-alive" }, rejectUnauthorized: !insecure }, function (res) {
+        rq = lib.get(reqOpts(target, { headers: { "User-Agent": UA, "Accept": "*/*", "Connection": "keep-alive" }, rejectUnauthorized: !insecure }), function (res) {
             if (r.stopped) { res.destroy(); return; }
             if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 6) {
                 res.resume();
                 var next = res.headers.location;
-                if (!/^https?:/i.test(next)) next = new URL(next, target).toString();
+                if (!/^https?:/i.test(next)) next = absUrl(next, target);
                 tsOpen(r, next, hops + 1, insecure);
                 return;
             }
