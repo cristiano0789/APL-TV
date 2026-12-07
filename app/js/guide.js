@@ -12,7 +12,7 @@
     var RECT = [0, 0, 1920, 1080];            // the channel plays full screen behind the grid
     var PX_MIN = 10, ROW_H = 92, GRID_W = 1520, SPAN_MIN = Math.floor(GRID_W / PX_MIN);
     var root, top, gridBody, rowsEl, ruler, nowLine, catBtn;
-    var chans = [], row = 0, focusTime = 0, t0 = 0, scrollY = 0, cells = {}, visible = false, zone = "grid", previewTimer = null, playingId = null;
+    var chans = [], row = 0, focusTime = 0, t0 = 0, scrollY = 0, cells = {}, visible = false, zone = "grid", previewTimer = null, keepTimer = null, playingId = null;
     var catId = null;
 
     function build() {
@@ -142,9 +142,9 @@
         clearTimeout(previewTimer);
         var ch = chans[row];
         // Keep the Channel in the Guide: the one you were watching goes on behind, OK changes it (#35)
-        if (!ch || playingId === ch.id || !TV.pref("autoPreview") || TV.pref("guideKeep")) return;
+        if (!ch || playingId === ch.id || !TV.pref("autoPreview") || TV.pref("guideKeep") || TV.player.state() !== "NONE") return;
         previewTimer = setTimeout(function () {
-            if (!visible) return;
+            if (!visible || TV.player.state() !== "NONE") return;
             playingId = ch.id;
             TV.live.playChannel(ch, RECT);
         }, 900);
@@ -184,13 +184,21 @@
             if (TV.pref("guideKeep")) {
                 var last = active || D.channel(TV.pref("lastChannel"));
                 if (last) {
-                    if (!active || active.id !== last.id || TV.player.state() === "NONE") TV.live.playChannel(last, RECT);
                     playingId = last.id;
+                    if (!active || active.id !== last.id || TV.player.state() === "NONE") {
+                        /* 800 ms idle, like Live TV's resume: the tab switch itself stays responsive */
+                        clearTimeout(keepTimer);
+                        keepTimer = setTimeout(function () {
+                            keepTimer = null;
+                            if (!visible || TV.player.state() !== "NONE") return;
+                            TV.live.playChannel(last, RECT);
+                        }, 800);
+                    }
                 }
             }
         },
         hide: function (next) {
-            visible = false; clearTimeout(previewTimer);
+            visible = false; clearTimeout(previewTimer); clearTimeout(keepTimer);
             document.body.classList.remove("in-guide");
             if (next !== "live" && !TV.osd.isOpen() && !TV.multiview.isOpen()) { TV.player.stop(); playingId = null; }
         },

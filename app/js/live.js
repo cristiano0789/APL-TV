@@ -15,7 +15,7 @@
     var TV = global.TV, el = TV.el, esc = TV.esc, T = TV.t, D = TV.data;
     var FULL = [0, 0, 1920, 1080];
     var root, hero, wait, chipStrip, cardsBox, nextBox, hint, cards, chipEls = [], cats = [], catIndex = 0, chipScroll = 0;
-    var zone = "cards", playing = null, resumeChannel = null, visible = false, built = false, previewTimer = null, chipTimer = null, qualityStatsAt = 0;
+    var zone = "cards", playing = null, resumeChannel = null, visible = false, built = false, previewTimer = null, resumeTimer = null, chipTimer = null, qualityStatsAt = 0;
 
     function build() {
         root = TV.$("v-live");
@@ -195,8 +195,8 @@
     /* ---------- the picture behind ---------- */
     function schedulePreview(ch) {
         clearTimeout(previewTimer);
-        if (!ch || !visible || !TV.pref("autoPreview") || (playing && playing.id === ch.id)) return;
-        previewTimer = setTimeout(function () { if (visible) playChannel(ch, FULL); }, 800);
+        if (!ch || !visible || !TV.pref("autoPreview") || (playing && playing.id === ch.id) || TV.player.state() !== "NONE") return;
+        previewTimer = setTimeout(function () { if (visible && TV.player.state() === "NONE") playChannel(ch, FULL); }, 800);
     }
     function markPlaying() {
         if (!cards) return;
@@ -478,12 +478,26 @@
             zone = "cards";
             paintChips();
             loadCategory((resume && resume.id) || (playing && playing.id) || TV.pref("lastChannel"));
-            if (resume && TV.player.state() === "NONE") playChannel(resume, FULL);
+            /* The channel you had starts now, not after the cards' preview wait — only when nothing else
+               plays in the background (a movie or a paused stream is left alone). autoPreview does not gate
+               this: it is a resume, not a preview. The start waits 800 ms idle so the tab switch itself
+               stays responsive. */
+            var idle = TV.player.state() === "NONE";
+            var back = idle ? resume || playing || D.channel(TV.pref("lastChannel")) : null;
+            if (back) {
+                clearTimeout(resumeTimer);
+                resumeTimer = setTimeout(function () {
+                    resumeTimer = null;
+                    if (!visible || TV.player.state() !== "NONE" || (playing && playing.id !== back.id)) return;
+                    playChannel(back, FULL);
+                }, 800);
+            }
             this.blur();
         },
         hide: function (next) {
             visible = false;
             clearTimeout(previewTimer);
+            clearTimeout(resumeTimer);
             document.body.classList.remove("in-live");
             if (next !== "guide" && !TV.osd.isOpen() && !TV.multiview.isOpen()) { TV.player.stop(); playing = null; }
         },
@@ -692,6 +706,16 @@
         promoteChannel: function (ch) { fullScreen(ch, null, true); },
         playingChannel: function () { return playing; },
         deferResume: function () { resumeChannel = TV.player.state() === "NONE" ? null : playing; },
+        /* A playlist was switched off or removed: the channel it held leaves the catalog — forget it, so
+           coming back to Live TV does not try to play a stream of a playlist that is off. */
+        forget: function (srcId) {
+            function mine(x) { return x && x.src === srcId; }
+            if (mine(playing)) { playing = null; if (TV.player.state() !== "NONE") TV.player.stop(); }
+            if (mine(resumeChannel)) resumeChannel = null;
+            var last = TV.pref("lastChannel");
+            if (last && String(last).indexOf(srcId + "|") === 0) TV.setPref("lastChannel", "");
+            markPlaying();
+        },
         findNumber: findNumber,
         playChannel: function (ch, rect, url, more) {
             if (!ch.variants || ch.variants.length < 2) rememberVariant(ch);

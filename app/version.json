@@ -2,7 +2,7 @@
  "version": "1.4.17.4",
  "loader": 1,
  "reinstall": "1.0.1",
- "notes": "Improve Stalker portal metadata support and UI rating badges",
+ "notes": "Improve Stalker portal metadata support and UI rating badges + Improve live TV channel cleanup",
  "platforms": {
   "tizen": {
    "reinstall": "1.4.17.3"

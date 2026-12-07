@@ -66,11 +66,14 @@
         TV.idb.del("cat:" + id); TV.idb.del("catm:" + id); TV.idb.del("cats:" + id); TV.idb.del("epg:" + id);
         delete cats[id];
         rebuild();
+        if (TV.live && TV.live.forget) TV.live.forget(id);
     }
     function updateSource(id, patch) {
         var list = sources();
         list.forEach(function (s) { if (s.id === id) Object.keys(patch).forEach(function (k) { s[k] = patch[k]; }); });
         saveSources(list);
+        // a playlist switched off or on: the channel Live TV held of it is forgotten (js/live.js)
+        if ("off" in patch && TV.live && TV.live.forget) TV.live.forget(id);
     }
 
     /* ---------- Xtream ---------- */
